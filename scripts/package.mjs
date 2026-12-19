@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -74,16 +75,20 @@ await cp(path.join(root, 'media', 'temml.css'), path.join(tempDir, 'media', 'tem
 await cp(path.join(root, 'media', 'Temml.woff2'), path.join(tempDir, 'media', 'Temml.woff2'));
 await cp(path.join(root, 'syntaxes'), path.join(tempDir, 'syntaxes'), { recursive: true });
 
-const vsce = path.join(
-  root,
-  'node_modules',
-  '.bin',
-  process.platform === 'win32' ? 'vsce.cmd' : 'vsce'
+const require = createRequire(import.meta.url);
+const vsceDir = path.dirname(require.resolve('@vscode/vsce/package.json'));
+const vsceManifest = JSON.parse(
+  await readFile(path.join(vsceDir, 'package.json'), 'utf8')
 );
+const vsceBin =
+  typeof vsceManifest.bin === 'string'
+    ? vsceManifest.bin
+    : vsceManifest.bin.vsce;
+const vsceScript = path.resolve(vsceDir, vsceBin);
 const output = path.join(root, `${packageJson.name}-${packageJson.version}.vsix`);
 const result = spawnSync(
-  vsce,
-  ['package', '--no-dependencies', '--out', output],
+  process.execPath,
+  [vsceScript, 'package', '--no-dependencies', '--out', output],
   { cwd: tempDir, stdio: 'inherit' }
 );
 
